@@ -500,3 +500,26 @@ Tanpa itu link tidak bisa dibuat/dibuka.
   Bila link bocor atau tugas selesai, klik **Nonaktifkan** atau **Link Baru**.
 - Halaman petugas menampilkan nama, HP, alamat penyewa, mobil, jadwal, dan total sewa (sama seperti isi surat perjanjian). Foto KTP/SIM **tidak** ikut.
 - Semua teks yang diisi petugas di-escape sebelum masuk ke dokumen cetak/PDF.
+
+---
+
+## 🧾 Surat Jalan Driver & 💰 Income Bersih
+
+Dua fitur tambahan baru (dikunci per akun seperti fitur lain; admin utama langsung terbuka):
+
+**Surat Jalan Driver** (`tripsheet`)
+1. Menu *Surat Jalan Driver* → *Buat Surat Jalan*: pilih invoice (opsional), driver, mobil, periode, tujuan, dan **uang jalan** (hanya admin yang melihat).
+2. Buka detail → *Buat Link Driver* → kirim lewat WhatsApp. Link berbentuk `/j/<token>`.
+3. Driver membuka link (tanpa login) dan mengisi pengeluaran: **BBM**, lalu tombol *＋ Tol*, *＋ Parkir*, *＋ Uang Makan*, *＋ Lainnya*. Driver **tidak** melihat uang jalan, data invoice, atau total kwitansi (data itu memang tidak ada di dokumen link).
+4. Admin menekan *Muat input driver* (atau otomatis saat aplikasi dibuka) untuk menarik input ke surat jalan.
+5. **Akhiri Link** → driver tidak bisa membuka link lagi (halaman menampilkan "link berakhir"); input yang sudah masuk tersimpan. Bisa juga diberi tanggal kedaluwarsa otomatis di form. *Buka Link Baru* membawa input lama bila perlu menambah.
+6. *Cetak Surat Jalan* menghasilkan dokumen dengan uang jalan + terbilang + kolom tanda tangan.
+
+**Income Bersih** (`income`, otomatis ikut membuka `tripsheet`)
+- Pilih invoice/kwitansi → catat pengeluaran admin selama periode sewa + tautkan surat jalan (input driver otomatis dihitung).
+- Laba bersih = total invoice − pengeluaran admin − biaya perjalanan driver. Biaya perjalanan bisa dihitung dari *realisasi input driver* (default) atau *uang jalan yang diberikan*.
+
+**WAJIB setelah update ini:** publikasikan ulang `firestore.rules` (ada koleksi baru `tripSheets`, `incomes`, `tripLinks`; ganti `admin@email-anda.com`).
+Tanpa itu halaman & link driver tidak bisa dibuat/dibuka.
+
+**Catatan keamanan:** siapa pun yang punya link driver dapat mengisi pengeluaran (token acak 36 karakter) — kirim hanya ke driver yang bersangkutan, lalu akhiri link setelah tugas selesai.

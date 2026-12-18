@@ -17,6 +17,8 @@ const EXTRA_NAV = [
   { id: 'fleet',     label: 'Armada & Sopir',     emoji: '🚗', feature: 'fleet' },
   { id: 'bookings',  label: 'Booking & Kalender', emoji: '📅', feature: 'booking' },
   { id: 'expenses',  label: 'Pengeluaran',        emoji: '🧰', feature: 'expenses' },
+  { id: 'trip-sheets', label: 'Surat Jalan Driver', emoji: '🧾', feature: 'tripsheet' },
+  { id: 'income',    label: 'Income Bersih',      emoji: '💰', feature: 'income' },
   { id: 'reports',   label: 'Laporan & Piutang',  emoji: '📊', feature: 'reports' },
   { id: 'backup',    label: 'Backup Data',        emoji: '💾', feature: 'backup' },
 ];

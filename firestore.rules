@@ -30,6 +30,8 @@ service cloud.firestore {
     match /drivers/{doc}   { allow read, write: if isAdmin(); }
     match /bookings/{doc}  { allow read, write: if isAdmin(); }
     match /expenses/{doc}  { allow read, write: if isAdmin(); }
+    match /tripSheets/{doc} { allow read, write: if isAdmin(); }
+    match /incomes/{doc}    { allow read, write: if isAdmin(); }
 
     match /accounts/{uid} {
       allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
@@ -47,6 +49,8 @@ service cloud.firestore {
     match /users/{uid}/drivers/{doc}   { allow read, write: if isAdmin() || hasFeature(uid, 'fleet'); }
     match /users/{uid}/bookings/{doc}  { allow read, write: if isAdmin() || hasFeature(uid, 'booking'); }
     match /users/{uid}/expenses/{doc}  { allow read, write: if isAdmin() || hasFeature(uid, 'expenses'); }
+    match /users/{uid}/tripSheets/{doc} { allow read, write: if isAdmin() || hasFeature(uid, 'tripsheet'); }
+    match /users/{uid}/incomes/{doc}    { allow read, write: if isAdmin() || hasFeature(uid, 'income'); }
 
     // ── Pengajuan fitur ───────────────────────────────────────────
     // Akun hanya boleh MEMBUAT pengajuan berstatus pending atas namanya sendiri
@@ -83,6 +87,31 @@ service cloud.firestore {
           && request.resource.data.handover is map
           && request.resource.data.handover.keys().hasOnly(
                ['vehicleName','plate','idNo','out','back','finesAddedAt','officerName','updatedAt'])
+        );
+    }
+
+    // ── Link surat jalan untuk driver ─────────────────────────────
+    // Driver (tanpa login) membuka satu dokumen lewat token dan HANYA boleh mengubah
+    // `expenses` (daftar pengeluarannya) + `entriesAt`. Dokumen ini tidak memuat uang jalan,
+    // invoice, maupun total kwitansi. Setelah admin menandai `closed` atau lewat
+    // `expiresAtMs`, driver tidak bisa menulis lagi (dan aplikasi menolak membukanya).
+    match /tripLinks/{token} {
+      allow get: if true;
+      allow list: if request.auth != null
+        && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow create: if request.auth != null
+        && request.resource.data.ownerUid == request.auth.uid
+        && (isAdmin() || hasFeature(request.auth.uid, 'tripsheet'));
+      allow delete: if request.auth != null
+        && (resource.data.ownerUid == request.auth.uid || isAdmin());
+      allow update: if
+        (request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin()))
+        || (
+          resource.data.get('closed', false) != true
+          && (resource.data.get('expiresAtMs', 0) == 0 || request.time.toMillis() < resource.data.expiresAtMs)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['expenses', 'entriesAt'])
+          && request.resource.data.expenses is list
+          && request.resource.data.expenses.size() <= 100
         );
     }
 

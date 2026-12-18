@@ -63,6 +63,29 @@ export const FEATURES = [
     ],
   },
   {
+    id: 'tripsheet', emoji: '🧾', page: 'trip-sheets', requires: [],
+    name: 'Surat Jalan Driver & Input Pengeluaran',
+    short: 'Surat jalan + uang jalan, dan link untuk driver mengisi BBM, tol, parkir, uang makan.',
+    points: [
+      'Buat surat jalan per tugas: driver, mobil, periode, tujuan, dan uang jalan yang diberikan admin',
+      'Kirim link ke driver (WhatsApp) untuk mengisi pengeluaran: BBM, tol, parkir, uang makan, dll',
+      'Driver hanya bisa mengisi pengeluarannya — tidak melihat uang jalan, data invoice, atau total kwitansi',
+      'Link bisa diakhiri admin (atau otomatis kedaluwarsa) — setelah itu tidak bisa dibuka lagi',
+      'Cetak surat jalan dan bandingkan uang jalan dengan realisasi pengeluaran driver',
+    ],
+  },
+  {
+    id: 'income', emoji: '💰', page: 'income', requires: ['tripsheet'],
+    name: 'Income Bersih per Invoice / Kwitansi',
+    short: 'Hitung laba bersih tiap invoice: pendapatan dikurangi pengeluaran admin dan input driver.',
+    points: [
+      'Pilih invoice/kwitansi, lalu catat pengeluaran selama periode sewa tersebut',
+      'Pengeluaran yang diinput driver dari surat jalan otomatis ikut dihitung',
+      'Laba bersih = total invoice − pengeluaran admin − biaya perjalanan driver',
+      'Ringkasan income bersih seluruh invoice dalam satu bulan',
+    ],
+  },
+  {
     id: 'reports', emoji: '📊', page: 'reports', requires: [],
     name: 'Laporan & Piutang',
     short: 'Pendapatan bulanan, per mobil, per customer, dan daftar piutang dengan umur tunggakan.',

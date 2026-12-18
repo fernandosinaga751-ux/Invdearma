@@ -19,13 +19,15 @@ import Bookings   from './pages/Bookings.jsx';
 import Expenses   from './pages/Expenses.jsx';
 import Reports    from './pages/Reports.jsx';
 import Backup     from './pages/Backup.jsx';
+import TripSheets from './pages/TripSheets.jsx';
+import Income     from './pages/Income.jsx';
 import { LockedFeature } from './components/FeatureGate.jsx';
 import { canUse } from './lib/features.js';
 import { DEF_SETTINGS } from './lib/utils.js';
 import {
   watchAuthState, bindAndVerifyAccount, logoutSession,
   getSettings, getCustomers, getInvoices, getShares,
-  listCol, getMyAccess, createFeatureRequest, cancelFeatureRequest, getAllFeatureRequests, pullHandoverUpdates,
+  listCol, getMyAccess, createFeatureRequest, cancelFeatureRequest, getAllFeatureRequests, pullHandoverUpdates, pullTripEntries,
 } from './lib/firebase.js';
 
 const NAV_TITLES = {
@@ -34,6 +36,7 @@ const NAV_TITLES = {
   customers: 'Data Customer', settings: 'Pengaturan', accounts: 'Daftar Akun',
   features: 'Fitur Tambahan', 'feature-requests': 'Pengajuan Fitur', fleet: 'Armada & Sopir',
   bookings: 'Booking & Kalender', expenses: 'Pengeluaran', reports: 'Laporan & Piutang', backup: 'Backup Data',
+  'trip-sheets': 'Surat Jalan Driver', income: 'Income Bersih',
 };
 
 // Timeout helper — jika Firebase > 8 detik, lempar error
@@ -64,6 +67,8 @@ export default function App() {
   const [drivers,        setDrivers]       = useState([]);
   const [bookings,       setBookings]      = useState([]);
   const [expenses,       setExpenses]      = useState([]);
+  const [tripSheets,     setTripSheets]    = useState([]);
+  const [incomes,        setIncomes]       = useState([]);
   const [featureWarn,    setFeatureWarn]   = useState('');
   const [bookingDraft,   setBookingDraft]  = useState(null);
 
@@ -100,7 +105,8 @@ export default function App() {
   const loadFeatureData = async (kind, feats) => {
     const has = id => canUse(kind, feats, id);
     const plan = [['vehicles', 'fleet', setVehicles], ['drivers', 'fleet', setDrivers],
-                  ['bookings', 'booking', setBookings], ['expenses', 'expenses', setExpenses]];
+                  ['bookings', 'booking', setBookings], ['expenses', 'expenses', setExpenses],
+                  ['tripSheets', 'tripsheet', setTripSheets], ['incomes', 'income', setIncomes]];
     const failed = [];
     await Promise.all(plan.map(async ([col, f, set]) => {
       if (!has(f)) { set([]); return; }
@@ -157,6 +163,14 @@ export default function App() {
         } else { refreshAdminPending(); }
         await loadFeatureData(sessionKind, feats);
 
+        // Input pengeluaran driver (lewat link) yang lebih baru → masuk ke surat jalan (di latar belakang)
+        if (canUse(sessionKind, feats, 'tripsheet')) {
+          listCol('tripSheets').then(list => pullTripEntries(list).then(patched => {
+            if (cancelled || !patched.length) return;
+            setTripSheets(cur => cur.map(x => { const p = patched.find(y => y.id === x.id); return p ? { ...x, ...p.patch } : x; }));
+          })).catch(e => console.warn('pullTripEntries:', e.message));
+        }
+
         // Isian petugas serah terima (lewat link) yang lebih baru → masuk ke invoice (di latar belakang)
         if (canUse(sessionKind, feats, 'handover')) {
           pullHandoverUpdates(i || []).then(({ patched }) => {
@@ -192,7 +206,7 @@ export default function App() {
     setSessionKind(null);
     setFbUser(null);
     setCustomers([]); setInvoices([]); setShares({}); setSettings(DEF_SETTINGS);
-    setFeatures([]); setRequests([]); setVehicles([]); setDrivers([]); setBookings([]); setExpenses([]); setFeatureWarn(''); setBookingDraft(null);
+    setFeatures([]); setRequests([]); setVehicles([]); setDrivers([]); setBookings([]); setExpenses([]); setTripSheets([]); setIncomes([]); setFeatureWarn(''); setBookingDraft(null);
     setPageState('dashboard'); setLoadError(''); setSidebarOpen(false);
   };
 
@@ -284,6 +298,8 @@ export default function App() {
                                     settings={settings} setPage={setPage} setBookingDraft={setBookingDraft} setEditingInvoice={setEditingInvoice} setViewingId={setViewingId} />);
       case 'expenses':    return gate('expenses', <Expenses expenses={expenses} setExpenses={setExpenses} vehicles={vehicles} invoices={invoices} fleetOn={can('fleet')} />);
       case 'reports':     return gate('reports', <Reports invoices={invoices} expenses={expenses} vehicles={vehicles} settings={settings} setPage={setPage} setViewingId={setViewingId} />);
+      case 'trip-sheets': return gate('tripsheet', <TripSheets sheets={tripSheets} setSheets={setTripSheets} invoices={invoices} drivers={drivers} vehicles={vehicles} settings={settings} />);
+      case 'income':     return gate('income', <Income incomes={incomes} setIncomes={setIncomes} invoices={invoices} sheets={tripSheets} setSheets={setTripSheets} setPage={setPage} />);
       case 'backup':      return gate('backup', <Backup settings={settings} customers={customers} invoices={invoices} />);
       default: return null;
     }

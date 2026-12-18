@@ -212,7 +212,7 @@ export async function deleteAccountCompletely(uid) {
   const invSnap = await getDocs(collection(db, 'users', uid, 'invoices'));
   await Promise.all(invSnap.docs.map(d => deleteDoc(d.ref)));
 
-  for (const col of ['vehicles', 'drivers', 'bookings', 'expenses']) {
+  for (const col of ['vehicles', 'drivers', 'bookings', 'expenses', 'tripSheets', 'incomes']) {
     const sn = await getDocs(collection(db, 'users', uid, col)).catch(() => null);
     if (sn) await Promise.all(sn.docs.map(d => deleteDoc(d.ref)));
   }
@@ -652,4 +652,141 @@ export async function submitHandover(token, data) {
   };
   await updateDoc(ref, { handover: clean });
   return clean;
+}
+
+// ─── LINK SURAT JALAN DRIVER (driver mengisi pengeluaran tanpa login) ───────
+// Dokumen publik `tripLinks/{token}`: satu link per surat jalan. Berisi HANYA info
+// minimal (driver, mobil, periode, tujuan). Uang jalan, invoice, dan total kwitansi
+// TIDAK PERNAH masuk ke dokumen ini. Driver hanya boleh mengubah `expenses` & `entriesAt`.
+// Saat link diakhiri, dokumen dikosongkan (hanya tanda `closed`) sehingga tak bisa dibuka lagi.
+export const TRIP_COL = 'tripLinks';
+
+export function tripUrl(token) {
+  return `${window.location.origin}/j/${token}`;
+}
+
+function buildTripSnapshot(sheet, settings = {}) {
+  return {
+    ownerUid: auth.currentUser.uid,
+    sheetId: sheet.id,
+    updatedAt: new Date().toISOString(),
+    expiresAtMs: sheet.expiresAt ? new Date(sheet.expiresAt + 'T23:59:59').getTime() : 0,
+    info: {
+      driverName: String(sheet.driverName || '').slice(0, 80),
+      vehicleName: String(sheet.vehicleName || '').slice(0, 80),
+      plate: String(sheet.plate || '').slice(0, 20),
+      startDate: sheet.startDate || '',
+      endDate: sheet.endDate || '',
+      destination: String(sheet.destination || '').slice(0, 120),
+    },
+    company: {
+      companyName: settings.companyName || '',
+      phone: settings.phone || '',
+    },
+  };
+}
+
+export async function getTripLink(token) {
+  if (!token) return null;
+  const s = await getDoc(doc(db, TRIP_COL, token));
+  return s.exists() ? { token, ...s.data() } : null;
+}
+export const getPublicTrip = getTripLink;
+
+// Buat (atau perbarui) link driver. Mengembalikan token.
+// Link baru membawa input driver yang sudah ada, supaya driver bisa melanjutkan.
+export async function ensureTripLink(sheet, settings, { forceNew = false } = {}) {
+  const fresh = forceNew || !sheet.linkToken || sheet.linkClosed;
+  let carry = sheet.driverEntries || [];
+  if (fresh && sheet.linkToken && !sheet.linkClosed) {
+    try {
+      const old = await getTripLink(sheet.linkToken);
+      if (old?.expenses && (old.entriesAt || '') >= (sheet.driverEntriesAt || '')) carry = old.expenses;
+    } catch (e) { console.warn('link lama:', e); }
+    await deleteTripLink(sheet.linkToken);
+  }
+  const token = fresh ? newShareToken() : sheet.linkToken;
+  const payload = buildTripSnapshot(sheet, settings);
+  if (fresh) { payload.expenses = carry; payload.closed = false; payload.entriesAt = sheet.driverEntriesAt || ''; }
+  await setDoc(doc(db, TRIP_COL, token), payload, { merge: true });
+  if (fresh) await updateIn('tripSheets', sheet.id, { linkToken: token, linkClosed: false, driverEntries: carry });
+  return { token, carry: fresh ? carry : null };
+}
+
+// Sinkronkan info di link bila surat jalan diedit (diam-diam)
+export async function syncTripLink(sheet, settings) {
+  if (!sheet?.linkToken || sheet.linkClosed) return;
+  try { await ensureTripLink(sheet, settings); } catch (e) { console.warn('syncTripLink:', e); }
+}
+
+export async function deleteTripLink(token) {
+  if (!token) return;
+  try { await deleteDoc(doc(db, TRIP_COL, token)); } catch (e) { console.warn('deleteTripLink:', e); }
+}
+
+// Akhiri link: selamatkan dulu input driver ke surat jalan, lalu kosongkan dokumen publik.
+// Mengembalikan patch yang diterapkan pada surat jalan.
+export async function closeTripLink(sheet) {
+  if (!sheet?.linkToken) return null;
+  const patch = { linkClosed: true, linkClosedAt: new Date().toISOString() };
+  try {
+    const l = await getTripLink(sheet.linkToken);
+    if (l?.expenses && (l.entriesAt || '') > (sheet.driverEntriesAt || '')) {
+      patch.driverEntries = l.expenses; patch.driverEntriesAt = l.entriesAt;
+    }
+  } catch (e) { console.warn('closeTripLink baca:', e); }
+  await setDoc(doc(db, TRIP_COL, sheet.linkToken), {
+    ownerUid: auth.currentUser.uid, sheetId: sheet.id, closed: true, closedAt: patch.linkClosedAt,
+  });
+  await updateIn('tripSheets', sheet.id, patch);
+  return patch;
+}
+
+// Semua link milik user yang sedang login → { [sheetId]: linkDoc }
+export async function getTripLinks() {
+  try {
+    const q = query(collection(db, TRIP_COL), where('ownerUid', '==', auth.currentUser.uid));
+    const snap = await getDocs(q);
+    const map = {};
+    snap.docs.forEach(d => { const v = d.data(); if (v.sheetId) map[v.sheetId] = { token: d.id, ...v }; });
+    return map;
+  } catch (e) { console.warn('getTripLinks:', e); return {}; }
+}
+
+// Tarik input driver yang lebih baru ke surat jalan. Mengembalikan [{ id, patch }].
+export async function pullTripEntries(sheets) {
+  const links = await getTripLinks();
+  const patched = [];
+  for (const s of sheets) {
+    const l = links[s.id];
+    if (!l || l.closed || !Array.isArray(l.expenses)) continue;
+    if ((l.entriesAt || '') > (s.driverEntriesAt || '')) {
+      const patch = { driverEntries: l.expenses, driverEntriesAt: l.entriesAt };
+      try { await updateIn('tripSheets', s.id, patch); patched.push({ id: s.id, patch }); }
+      catch (e) { console.warn('pullTripEntries:', e); }
+    }
+  }
+  return patched;
+}
+
+// ── Sisi driver (tanpa login) ──
+const TRIP_CATS_OK = ['BBM', 'Tol', 'Parkir', 'Uang Makan', 'Lainnya'];
+export async function submitTripEntries(token, entries) {
+  const ref = doc(db, TRIP_COL, token);
+  const snap = await getDoc(ref);
+  if (!snap.exists()) throw new Error('Link tidak ditemukan atau sudah dinonaktifkan.');
+  const cur = snap.data();
+  if (cur.closed) throw new Error('Link ini sudah tidak berlaku.');
+  if (cur.expiresAtMs && Date.now() > cur.expiresAtMs) throw new Error('Link ini sudah kedaluwarsa.');
+  const clean = (Array.isArray(entries) ? entries : []).slice(0, 100).map(e => ({
+    id: cut(e.id, 24) || newShareToken().slice(0, 12),
+    cat: TRIP_CATS_OK.includes(e.cat) ? e.cat : 'Lainnya',
+    label: cut(e.label, 40),
+    amount: Math.min(1e9, Math.max(0, Math.round(Number(e.amount) || 0))),
+    date: cut(e.date, 10),
+    note: cut(e.note, 120),
+  })).filter(e => e.amount > 0);
+  const entriesAt = new Date().toISOString();
+  await updateDoc(ref, { expenses: clean, entriesAt });
+  return { entries: clean, entriesAt };
 }
