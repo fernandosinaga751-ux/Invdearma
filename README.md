@@ -523,3 +523,9 @@ Dua fitur tambahan baru (dikunci per akun seperti fitur lain; admin utama langsu
 Tanpa itu halaman & link driver tidak bisa dibuat/dibuka.
 
 **Catatan keamanan:** siapa pun yang punya link driver dapat mengisi pengeluaran (token acak 36 karakter) — kirim hanya ke driver yang bersangkutan, lalu akhiri link setelah tugas selesai.
+
+---
+
+## 📮 Kirim Dokumen
+Menu *Kirim Dokumen*: cetak label/pengantar pengiriman dokumen. **Dari** otomatis terisi data perusahaan (Pengaturan), **Kepada** diisi/diedit lalu bisa **disimpan** dan dipakai ulang. Tersedia untuk semua akun (tanpa pengajuan fitur).
+**WAJIB:** publikasikan ulang `firestore.rules` (ada koleksi baru `docSends`).

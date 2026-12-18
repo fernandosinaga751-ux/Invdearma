@@ -212,7 +212,7 @@ export async function deleteAccountCompletely(uid) {
   const invSnap = await getDocs(collection(db, 'users', uid, 'invoices'));
   await Promise.all(invSnap.docs.map(d => deleteDoc(d.ref)));
 
-  for (const col of ['vehicles', 'drivers', 'bookings', 'expenses', 'tripSheets', 'incomes']) {
+  for (const col of ['vehicles', 'drivers', 'bookings', 'expenses', 'tripSheets', 'incomes', 'docSends']) {
     const sn = await getDocs(collection(db, 'users', uid, col)).catch(() => null);
     if (sn) await Promise.all(sn.docs.map(d => deleteDoc(d.ref)));
   }

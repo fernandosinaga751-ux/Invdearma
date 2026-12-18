@@ -7,6 +7,7 @@ const NAV = [
   { id: 'new-invoice', label: 'Buat Invoice Baru',    icon: 'plus'  },
   { id: 'blank-receipt', label: 'Kwitansi Kosong',    icon: 'receipt' },
   { id: 'custom-receipt', label: 'Kwitansi Custom',    icon: 'receipt', feature: 'payments' },
+  { id: 'doc-send', label: 'Kirim Dokumen', icon: 'doc' },
   { id: 'business-card', label: 'Cetak Kartu Nama',   icon: 'idcard' },
   { id: 'customers',   label: 'Data Customer',        icon: 'users' },
   { id: 'settings',    label: 'Pengaturan',           icon: 'gear'  },

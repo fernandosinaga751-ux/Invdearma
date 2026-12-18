@@ -32,6 +32,7 @@ service cloud.firestore {
     match /expenses/{doc}  { allow read, write: if isAdmin(); }
     match /tripSheets/{doc} { allow read, write: if isAdmin(); }
     match /incomes/{doc}    { allow read, write: if isAdmin(); }
+    match /docSends/{doc}   { allow read, write: if isAdmin(); }
 
     match /accounts/{uid} {
       allow read: if request.auth != null && (request.auth.uid == uid || isAdmin());
@@ -50,6 +51,7 @@ service cloud.firestore {
     match /users/{uid}/bookings/{doc}  { allow read, write: if isAdmin() || hasFeature(uid, 'booking'); }
     match /users/{uid}/expenses/{doc}  { allow read, write: if isAdmin() || hasFeature(uid, 'expenses'); }
     match /users/{uid}/tripSheets/{doc} { allow read, write: if isAdmin() || hasFeature(uid, 'tripsheet'); }
+    match /users/{uid}/docSends/{doc}   { allow read, write: if ownerOrAdmin(uid); }
     match /users/{uid}/incomes/{doc}    { allow read, write: if isAdmin() || hasFeature(uid, 'income'); }
 
     // ── Pengajuan fitur ───────────────────────────────────────────

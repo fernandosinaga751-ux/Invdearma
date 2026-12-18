@@ -21,6 +21,7 @@ import Reports    from './pages/Reports.jsx';
 import Backup     from './pages/Backup.jsx';
 import TripSheets from './pages/TripSheets.jsx';
 import Income     from './pages/Income.jsx';
+import DocSend    from './pages/DocSend.jsx';
 import { LockedFeature } from './components/FeatureGate.jsx';
 import { canUse } from './lib/features.js';
 import { DEF_SETTINGS } from './lib/utils.js';
@@ -32,7 +33,7 @@ import {
 
 const NAV_TITLES = {
   dashboard: 'Dashboard', invoices: 'Invoice & Kwitansi', 'new-invoice': 'Buat Invoice Baru',
-  'blank-receipt': 'Kwitansi Kosong', 'custom-receipt': 'Kwitansi Custom', 'business-card': 'Cetak Kartu Nama',
+  'blank-receipt': 'Kwitansi Kosong', 'custom-receipt': 'Kwitansi Custom', 'business-card': 'Cetak Kartu Nama', 'doc-send': 'Kirim Dokumen',
   customers: 'Data Customer', settings: 'Pengaturan', accounts: 'Daftar Akun',
   features: 'Fitur Tambahan', 'feature-requests': 'Pengajuan Fitur', fleet: 'Armada & Sopir',
   bookings: 'Booking & Kalender', expenses: 'Pengeluaran', reports: 'Laporan & Piutang', backup: 'Backup Data',
@@ -290,6 +291,7 @@ export default function App() {
       case 'accounts':    return sessionKind === 'master' ? <Accounts /> : null;
       case 'blank-receipt': return <BlankReceipt settings={settings} setPage={setPage} />;
       case 'custom-receipt': return gate('payments', <CustomReceipt invoices={invoices} setInvoices={setInvoices} settings={settings} setPage={setPage} />);
+      case 'doc-send':   return <DocSend settings={settings} />;
       case 'business-card': return <BusinessCard settings={settings} setPage={setPage} />;
       case 'features':    return <Features sessionKind={sessionKind} features={features} access={access} setPage={setPage} />;
       case 'feature-requests': return sessionKind === 'master' ? <FeatureRequests onChanged={refreshAdminPending} /> : null;
