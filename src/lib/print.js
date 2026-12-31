@@ -356,11 +356,11 @@ export function buildKwitansiHTML(invoice, settings, { autoPrint = true } = {}) 
         <span class="kw-sep">:</span>
         <span class="kw-value" style="color:#d97706;">Rp ${fmt(invoice.panjar)} (sudah dibayar)</span>
       </div>` : ''}
-      ${invoice.kwNote ? `
+      ${invoice.notes || invoice.kwNote ? `
       <div class="kw-row">
         <span class="kw-label">Keterangan</span>
         <span class="kw-sep">:</span>
-        <span class="kw-value" style="font-size:10.5px;color:#444;">${invoice.kwNote}</span>
+        <span class="kw-value" style="font-size:10.5px;color:#444;">${[invoice.notes, invoice.kwNote].filter(Boolean).join('<br>')}</span>
       </div>` : ''}
     </div>
 

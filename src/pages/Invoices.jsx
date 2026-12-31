@@ -280,7 +280,7 @@ function SharePanel({ invoice, share, settings, onShared, onApply, onReject }) {
             </tbody>
           </table>
           {[...(invoice.items || []).map((it, i) => [`Item ${i + 1}`, it.description, pr.items?.[i]]),
-            ['Catatan invoice', invoice.notes, pr.notes], ['Keterangan kwitansi', invoice.kwNote, pr.kwNote]]
+            ['Keterangan invoice & kwitansi', invoice.notes, pr.notes]]
             .filter(([, a, b]) => pr.status === 'pending' && b !== undefined && b !== (a || '').trim())
             .map(([label, a, b]) => (
               <div key={label} className="text-xs break-words">
@@ -558,7 +558,6 @@ export default function Invoices({ invoices, setInvoices, customers = [], settin
     }
     if (pr.items) patch.items = inv.items.map((it, i) => ({ ...it, description: cleanText(pr.items[i]) || it.description }));
     if (pr.notes !== undefined) patch.notes = cleanText(pr.notes);
-    if (pr.kwNote !== undefined) patch.kwNote = cleanText(pr.kwNote);
     try {
       await updateInvoice(inv.id, patch);
       const updated = { ...inv, ...patch };

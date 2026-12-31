@@ -13,7 +13,7 @@ export default function PublicInvoice({ token }) {
   const [state, setState]   = useState('loading'); // loading | ok | notfound | error
   const [diskon, setDiskon] = useState('');
   const [pajak, setPajak]   = useState('');
-  const [text, setText]     = useState({ items: [], notes: '', kwNote: '' });
+  const [text, setText]     = useState({ items: [], notes: '' });
   const [sending, setSending] = useState(false);
   const [msg, setMsg]       = useState('');
 
@@ -30,7 +30,6 @@ export default function PublicInvoice({ token }) {
       setText({
         items: s.invoice.items.map((it, i) => t.items?.[i] ?? it.description),
         notes: t.notes ?? s.invoice.notes ?? '',
-        kwNote: t.kwNote ?? s.invoice.kwNote ?? '',
       });
       document.title = `Invoice ${s.invoice.invoiceNo}`;
       setState('ok');
@@ -50,7 +49,7 @@ export default function PublicInvoice({ token }) {
   const diskonOver = (Number(diskon) || 0) > inv.subtotal;
   const moneyChanged = !paid && ((Number(diskon) || 0) !== (inv.diskon || 0) || (Number(pajak) || 0) !== (inv.ppnAmount || 0));
   const textChanged = inv.items.some((it, i) => (text.items[i] ?? '').trim() !== it.description.trim())
-    || text.notes.trim() !== (inv.notes || '').trim() || text.kwNote.trim() !== (inv.kwNote || '').trim();
+    || text.notes.trim() !== (inv.notes || '').trim();
   const changed = moneyChanged || textChanged;
   const view = moneyChanged ? sim : cur;
   const pr = share.proposal;
@@ -148,8 +147,7 @@ export default function PublicInvoice({ token }) {
               <TextField key={i} label={`Keterangan item ${i + 1}`} value={d}
                 onChange={v => setText(t => ({ ...t, items: t.items.map((x, j) => j === i ? v : x) }))} />
             ))}
-            <TextField label="Keterangan / catatan invoice" value={text.notes} onChange={v => setText(t => ({ ...t, notes: v }))} />
-            <TextField label="Keterangan kwitansi" value={text.kwNote} onChange={v => setText(t => ({ ...t, kwNote: v }))} />
+            <TextField label="Keterangan (tampil di invoice & kwitansi)" value={text.notes} onChange={v => setText(t => ({ ...t, notes: v }))} />
                 <button onClick={send} disabled={sending || diskonOver || !changed}
                   className="w-full bg-[#0f2544] hover:bg-[#1a3a6b] disabled:opacity-40 text-white font-bold py-3 rounded-xl transition">
                   {sending ? 'Mengirim...' : '📨 Kirim Usulan'}

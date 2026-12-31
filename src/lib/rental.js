@@ -124,7 +124,7 @@ export function paymentKwitansiInvoice(inv, payment) {
     kwNominal: Number(payment.amount) || 0,
     kwMark: final ? 'LUNAS' : 'DITERIMA',
     kwBadge: final ? 'LUNAS — Bukti Pembayaran Sah' : `${payment.label || 'Pembayaran Sebagian'} — Sisa Rp ${fmt(remaining)}`,
-    kwNote: [inv.kwNote, note].filter(Boolean).join(' · '),
+    kwNote: note,
   };
 }
 

@@ -414,7 +414,6 @@ async function buildShareSnapshot(invoice, settings = {}) {
       panjar: Number(invoice.panjar) || 0,
       sisa: Number(invoice.sisa) || 0,
       notes: invoice.notes || '',
-      kwNote: invoice.kwNote || '',
     },
     company: {
       companyName: settings.companyName || '',
@@ -489,14 +488,13 @@ export async function getPublicShare(token) {
   return s.exists() ? { token, ...s.data() } : null;
 }
 
-export async function submitProposal(token, { diskon, pajak, items, notes, kwNote }) {
+export async function submitProposal(token, { diskon, pajak, items, notes }) {
   await updateDoc(doc(db, SHARE_COL, token), {
     proposal: {
       diskon: Math.max(0, Math.round(Number(diskon) || 0)),
       pajak:  Math.max(0, Math.round(Number(pajak)  || 0)),
       items: items.map(cleanText),
       notes: cleanText(notes),
-      kwNote: cleanText(kwNote),
       status: 'pending',
       submittedAt: new Date().toISOString(),
     },
