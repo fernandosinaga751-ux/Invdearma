@@ -368,8 +368,14 @@ export function newShareToken() {
   return Array.from(a, b => b.toString(16).padStart(2, '0')).join(''); // 36 hex
 }
 
+// Domain resmi untuk semua link yang dikirim ke customer / petugas / driver.
+export const PUBLIC_URL = (import.meta.env.VITE_PUBLIC_URL || 'https://inv.dearmarentcar.com').replace(/\/+$/, '');
+
+// Buang karakter HTML dari teks customer (teks ini ikut dicetak di invoice/kwitansi).
+export const cleanText = v => String(v ?? '').replace(/[<>]/g, '').trim().slice(0, 500);
+
 export function shareUrl(token) {
-  return `${window.location.origin}/v/${token}`;
+  return `${PUBLIC_URL}/v/${token}`;
 }
 
 async function buildShareSnapshot(invoice, settings = {}) {
@@ -408,6 +414,7 @@ async function buildShareSnapshot(invoice, settings = {}) {
       panjar: Number(invoice.panjar) || 0,
       sisa: Number(invoice.sisa) || 0,
       notes: invoice.notes || '',
+      kwNote: invoice.kwNote || '',
     },
     company: {
       companyName: settings.companyName || '',
@@ -482,11 +489,14 @@ export async function getPublicShare(token) {
   return s.exists() ? { token, ...s.data() } : null;
 }
 
-export async function submitProposal(token, { diskon, pajak }) {
+export async function submitProposal(token, { diskon, pajak, items, notes, kwNote }) {
   await updateDoc(doc(db, SHARE_COL, token), {
     proposal: {
       diskon: Math.max(0, Math.round(Number(diskon) || 0)),
       pajak:  Math.max(0, Math.round(Number(pajak)  || 0)),
+      items: items.map(cleanText),
+      notes: cleanText(notes),
+      kwNote: cleanText(kwNote),
       status: 'pending',
       submittedAt: new Date().toISOString(),
     },
@@ -500,7 +510,7 @@ export async function submitProposal(token, { diskon, pajak }) {
 export const HANDOVER_COL = 'handovers';
 
 export function handoverUrl(token) {
-  return `${window.location.origin}/h/${token}`;
+  return `${PUBLIC_URL}/h/${token}`;
 }
 
 async function buildHandoverSnapshot(invoice, settings = {}) {
@@ -662,7 +672,7 @@ export async function submitHandover(token, data) {
 export const TRIP_COL = 'tripLinks';
 
 export function tripUrl(token) {
-  return `${window.location.origin}/j/${token}`;
+  return `${PUBLIC_URL}/j/${token}`;
 }
 
 function buildTripSnapshot(sheet, settings = {}) {

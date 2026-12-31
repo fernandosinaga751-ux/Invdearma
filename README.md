@@ -268,7 +268,7 @@ dearma-invoice/
 
 ## 🔗 Link Invoice untuk Customer (Usulan Diskon & Pajak)
 
-1. Buka detail invoice → klik **Buat Link** → **Salin Link** → kirim ke customer (format `https://domain-anda/v/<token>`).
+1. Buka detail invoice → klik **Buat Link** → **Salin Link** → kirim ke customer (format `https://inv.dearmarentcar.com/v/<token>`).
 2. Customer **hanya bisa melihat** invoice dan mengubah **Diskon (Rp)** dan **Pajak (Rp)**. Hasil sementara tampil langsung; klik **Kirim Usulan**.
 3. Di aplikasi, usulan muncul di Dashboard, daftar invoice (badge ✏️ USULAN), dan detail invoice. Klik **Terapkan** (atau **Tolak**), lalu **Cetak Invoice / Cetak Kwitansi**.
 
@@ -479,7 +479,7 @@ Bagian dari fitur **📝 Perjanjian & Serah Terima**.
 
 **Alur**
 1. Saat membuat/mengedit invoice, isi **Nama Petugas** (dan **No. HP/WhatsApp**) di kartu *Petugas Serah Terima Mobil*.
-2. Setelah invoice disimpan, **link serah terima otomatis dibuat** (format `https://domain-anda/h/<token>`) — satu link per invoice/penyewa.
+2. Setelah invoice disimpan, **link serah terima otomatis dibuat** (format `https://inv.dearmarentcar.com/h/<token>`) — satu link per invoice/penyewa.
    Bila nama petugas dikosongkan lalu disimpan, link otomatis dimatikan.
 3. Di detail invoice muncul panel **👤 Petugas Serah Terima**: salin link, **💬 Kirim Link via WA** (tombol aktif bila nomor HP terisi),
    muat isian terbaru, unduh PDF, buat link baru, atau nonaktifkan. Di daftar invoice juga ada tombol **SERAH** (muncul bila ada nama petugas).

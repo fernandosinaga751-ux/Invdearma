@@ -8,7 +8,7 @@ import HandoverModal from '../components/HandoverModal.jsx';
 import HandoverLinkPanel, { HandoverWaModal } from '../components/HandoverLinkPanel.jsx';
 import { LockedTeaser } from '../components/FeatureGate.jsx';
 import { paidTotal, outstanding } from '../lib/rental.js';
-import { deleteInvoice, updateInvoice, ensureShare, syncShare, deleteShare, setProposalStatus, closeShare, shareUrl,
+import { deleteInvoice, updateInvoice, ensureShare, syncShare, deleteShare, setProposalStatus, closeShare, shareUrl, cleanText,
   pushHandoverToLink, syncHandoverLink, deleteHandoverLink, getHandoverLink } from '../lib/firebase.js';
 
 // ─── Modal "Sudah Bayar" → Konfirmasi + Cetak Kwitansi ───────────────────────
@@ -242,7 +242,9 @@ function SharePanel({ invoice, share, settings, onShared, onApply, onReject }) {
     setBusy(false);
   };
 
-  const sim = pr ? calcTotals({ subtotal: invoice.subtotal, diskon: pr.diskon, pajak: pr.pajak, panjar: invoice.panjar }) : null;
+  const sim = !pr ? null : (pr.diskon === (invoice.diskon || 0) && pr.pajak === (invoice.ppnAmount || 0))
+    ? { diskonAmt: pr.diskon, pajak: pr.pajak, total: invoice.total }
+    : calcTotals({ subtotal: invoice.subtotal, diskon: pr.diskon, pajak: pr.pajak, panjar: invoice.panjar });
   const curPajak = invoice.ppnAmount || 0;
 
   return (
@@ -258,7 +260,7 @@ function SharePanel({ invoice, share, settings, onShared, onApply, onReject }) {
         ? <div className="text-xs text-slate-500 bg-slate-50 rounded-lg px-3 py-2">🔒 Link sebelumnya sudah dinonaktifkan karena usulan diterapkan. Customer tidak bisa membukanya lagi.</div>
         : token
         ? <div className="font-mono text-[11px] text-slate-500 bg-slate-50 rounded-lg px-3 py-2 break-all">{link}</div>
-        : <p className="text-xs text-slate-400">Customer hanya bisa melihat invoice dan mengusulkan perubahan diskon & pajak. Perubahan tidak berlaku sampai Anda terapkan.</p>}
+        : <p className="text-xs text-slate-400">Customer hanya bisa melihat invoice dan mengusulkan perubahan diskon, pajak & keterangan. Perubahan tidak berlaku sampai Anda terapkan.</p>}
 
       {pr && (
         <div className={`rounded-2xl border-2 p-4 space-y-3 ${pr.status === 'pending' ? 'bg-amber-50 border-amber-300' : 'bg-slate-50 border-slate-200'}`}>
@@ -277,6 +279,16 @@ function SharePanel({ invoice, share, settings, onShared, onApply, onReject }) {
               <tr className="border-t border-slate-200"><td className="py-1 font-bold">Total</td><td className="text-right">Rp {fmt(invoice.total)}</td><td className="text-right font-black text-emerald-600">Rp {fmt(sim.total)}</td></tr>
             </tbody>
           </table>
+          {[...(invoice.items || []).map((it, i) => [`Item ${i + 1}`, it.description, pr.items?.[i]]),
+            ['Catatan invoice', invoice.notes, pr.notes], ['Keterangan kwitansi', invoice.kwNote, pr.kwNote]]
+            .filter(([, a, b]) => pr.status === 'pending' && b !== undefined && b !== (a || '').trim())
+            .map(([label, a, b]) => (
+              <div key={label} className="text-xs break-words">
+                <div className="font-bold text-slate-500">{label}</div>
+                <div className="text-slate-400 line-through">{a || '—'}</div>
+                <div className="font-semibold text-[#0f2544]">{b || '(dikosongkan)'}</div>
+              </div>
+            ))}
           {pr.status === 'pending' && (
             <div className="flex gap-2">
               <Btn variant="green" onClick={() => onApply(invoice, pr)} className="flex-1 justify-center">✅ Terapkan</Btn>
@@ -538,8 +550,15 @@ export default function Invoices({ invoices, setInvoices, customers = [], settin
 
   // Terapkan usulan customer → update invoice, sinkron link, tandai 'applied'
   const handleApply = async (inv, pr) => {
-    const t = calcTotals({ subtotal: inv.subtotal, diskon: pr.diskon, pajak: pr.pajak, panjar: inv.panjar });
-    const patch = { diskon: t.diskonAmt, ppn: 0, ppnAmount: t.pajak, ppnManual: true, taxMinus: true, total: t.total, panjar: t.panjarAmt, sisa: t.sisa, shareClosed: true };
+    const patch = { shareClosed: true };
+    // Angka hanya dihitung ulang bila memang diubah (dan invoice belum lunas)
+    if (!inv.paidDate && (pr.diskon !== (inv.diskon || 0) || pr.pajak !== (inv.ppnAmount || 0))) {
+      const t = calcTotals({ subtotal: inv.subtotal, diskon: pr.diskon, pajak: pr.pajak, panjar: inv.panjar });
+      Object.assign(patch, { diskon: t.diskonAmt, ppn: 0, ppnAmount: t.pajak, ppnManual: true, taxMinus: true, total: t.total, panjar: t.panjarAmt, sisa: t.sisa });
+    }
+    if (pr.items) patch.items = inv.items.map((it, i) => ({ ...it, description: cleanText(pr.items[i]) || it.description }));
+    if (pr.notes !== undefined) patch.notes = cleanText(pr.notes);
+    if (pr.kwNote !== undefined) patch.kwNote = cleanText(pr.kwNote);
     try {
       await updateInvoice(inv.id, patch);
       const updated = { ...inv, ...patch };

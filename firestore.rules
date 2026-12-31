@@ -119,7 +119,7 @@ service cloud.firestore {
 
     // ── Link invoice untuk customer ───────────────────────────────
     // Customer (tanpa login) hanya boleh MEMBACA satu dokumen lewat token
-    // dan MENGUBAH field `proposal` (diskon & pajak). Tidak bisa list.
+    // dan MENGUBAH field `proposal` (diskon, pajak, keterangan). Tidak bisa list.
     match /shares/{token} {
       allow get: if true;
       allow list: if request.auth != null
@@ -131,15 +131,24 @@ service cloud.firestore {
       allow update: if
         (request.auth != null && (resource.data.ownerUid == request.auth.uid || isAdmin()))
         || (
-          resource.data.paid != true
-          && resource.data.get('closed', false) != true
+          resource.data.get('closed', false) != true
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['proposal'])
-          && request.resource.data.proposal.keys().hasOnly(['diskon','pajak','status','submittedAt'])
+          && request.resource.data.proposal.keys().hasOnly(['diskon','pajak','items','notes','kwNote','status','submittedAt'])
           && request.resource.data.proposal.status == 'pending'
           && request.resource.data.proposal.diskon is number
           && request.resource.data.proposal.pajak is number
           && request.resource.data.proposal.diskon >= 0
           && request.resource.data.proposal.pajak >= 0
+          && request.resource.data.proposal.items is list
+          && request.resource.data.proposal.items.size() <= 100
+          && request.resource.data.proposal.notes is string
+          && request.resource.data.proposal.notes.size() <= 500
+          && request.resource.data.proposal.kwNote is string
+          && request.resource.data.proposal.kwNote.size() <= 500
+          // Invoice lunas: hanya keterangan yang boleh diusulkan, angka tidak boleh berubah
+          && (resource.data.paid != true
+              || (request.resource.data.proposal.diskon == resource.data.invoice.diskon
+                  && request.resource.data.proposal.pajak == resource.data.invoice.ppnAmount))
         );
     }
   }

@@ -1,5 +1,5 @@
 // src/pages/PublicInvoice.jsx
-// Halaman publik untuk customer: lihat invoice, ubah HANYA diskon & pajak, kirim usulan.
+// Halaman publik untuk customer: lihat invoice, ubah diskon, pajak & keterangan, kirim usulan.
 import { useEffect, useRef, useState } from 'react';
 import { fmt, formatDateID, calcTotals } from '../lib/utils.js';
 import { getPublicShare, submitProposal } from '../lib/firebase.js';
@@ -13,6 +13,7 @@ export default function PublicInvoice({ token }) {
   const [state, setState]   = useState('loading'); // loading | ok | notfound | error
   const [diskon, setDiskon] = useState('');
   const [pajak, setPajak]   = useState('');
+  const [text, setText]     = useState({ items: [], notes: '', kwNote: '' });
   const [sending, setSending] = useState(false);
   const [msg, setMsg]       = useState('');
 
@@ -25,6 +26,12 @@ export default function PublicInvoice({ token }) {
       const base = s.proposal && s.proposal.status === 'pending' ? { d: s.proposal.diskon, p: s.proposal.pajak }
                  : { d: s.invoice.diskon, p: s.invoice.ppnAmount };
       setDiskon(String(base.d || 0)); setPajak(String(base.p || 0));
+      const t = s.proposal?.status === 'pending' ? s.proposal : {};
+      setText({
+        items: s.invoice.items.map((it, i) => t.items?.[i] ?? it.description),
+        notes: t.notes ?? s.invoice.notes ?? '',
+        kwNote: t.kwNote ?? s.invoice.kwNote ?? '',
+      });
       document.title = `Invoice ${s.invoice.invoiceNo}`;
       setState('ok');
     } catch (e) { console.error(e); setState('error'); }
@@ -41,15 +48,21 @@ export default function PublicInvoice({ token }) {
   const cur = calcTotals({ subtotal: inv.subtotal, diskon: inv.diskon, pajak: inv.ppnAmount, panjar: inv.panjar, minus: !!inv.taxMinus });
   const sim = calcTotals({ subtotal: inv.subtotal, diskon, pajak, panjar: inv.panjar });
   const diskonOver = (Number(diskon) || 0) > inv.subtotal;
-  const changed = sim.diskonAmt !== cur.diskonAmt || sim.pajak !== cur.pajak;
+  const moneyChanged = !paid && ((Number(diskon) || 0) !== (inv.diskon || 0) || (Number(pajak) || 0) !== (inv.ppnAmount || 0));
+  const textChanged = inv.items.some((it, i) => (text.items[i] ?? '').trim() !== it.description.trim())
+    || text.notes.trim() !== (inv.notes || '').trim() || text.kwNote.trim() !== (inv.kwNote || '').trim();
+  const changed = moneyChanged || textChanged;
+  const view = moneyChanged ? sim : cur;
   const pr = share.proposal;
 
   const send = async () => {
     if (diskonOver) return setMsg('Diskon tidak boleh melebihi subtotal.');
     if ((Number(diskon) || 0) < 0 || (Number(pajak) || 0) < 0) return setMsg('Nilai tidak boleh negatif.');
+    if (text.items.some(d => !d.trim())) return setMsg('Keterangan item tidak boleh kosong.');
     setSending(true); setMsg('');
     try {
-      await submitProposal(token, { diskon, pajak });
+      await submitProposal(token, { ...text,
+        diskon: moneyChanged ? diskon : inv.diskon || 0, pajak: moneyChanged ? pajak : inv.ppnAmount || 0 });
       await load();
       setMsg('✅ Usulan berhasil dikirim. Mohon tunggu konfirmasi dari kami.');
     } catch (e) { console.error(e); setMsg('Gagal mengirim: ' + e.message); }
@@ -115,12 +128,11 @@ export default function PublicInvoice({ token }) {
         {/* Form usulan + hasil sementara */}
         <div className="p-5 sm:p-6 grid md:grid-cols-2 gap-5">
           <div className="space-y-3">
-            <div className="font-bold text-[#0f2544]">{paid ? 'Invoice sudah lunas' : 'Ubah Diskon & Pajak'}</div>
-            {paid ? (
-              <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-sm text-emerald-700 font-semibold">✅ Invoice ini sudah dibayar lunas.</div>
-            ) : (
+            <div className="font-bold text-[#0f2544]">{paid ? 'Ubah Keterangan' : 'Ubah Diskon, Pajak & Keterangan'}</div>
+            {paid && <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-sm text-emerald-700 font-semibold">✅ Invoice ini sudah dibayar lunas. Hanya keterangan yang dapat diubah.</div>}
+            <p className="text-xs text-slate-400">Perubahan baru berlaku setelah kami setujui.</p>
+            {!paid && (
               <>
-                <p className="text-xs text-slate-400">Hanya diskon dan pajak yang dapat diubah. Perubahan baru berlaku setelah kami setujui.</p>
                 <div>
                   <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">🏷️ Diskon (Rp)</label>
                   <input type="number" min="0" inputMode="numeric" value={diskon} onChange={e => setDiskon(e.target.value)} className={inputCls} />
@@ -130,34 +142,40 @@ export default function PublicInvoice({ token }) {
                   <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">🧾 Pajak (Rp) — mengurangi total</label>
                   <input type="number" min="0" inputMode="numeric" value={pajak} onChange={e => setPajak(e.target.value)} className={inputCls} />
                 </div>
+              </>
+            )}
+            {text.items.map((d, i) => (
+              <TextField key={i} label={`Keterangan item ${i + 1}`} value={d}
+                onChange={v => setText(t => ({ ...t, items: t.items.map((x, j) => j === i ? v : x) }))} />
+            ))}
+            <TextField label="Keterangan / catatan invoice" value={text.notes} onChange={v => setText(t => ({ ...t, notes: v }))} />
+            <TextField label="Keterangan kwitansi" value={text.kwNote} onChange={v => setText(t => ({ ...t, kwNote: v }))} />
                 <button onClick={send} disabled={sending || diskonOver || !changed}
                   className="w-full bg-[#0f2544] hover:bg-[#1a3a6b] disabled:opacity-40 text-white font-bold py-3 rounded-xl transition">
                   {sending ? 'Mengirim...' : '📨 Kirim Usulan'}
                 </button>
-                {!changed && <div className="text-xs text-slate-400">Ubah diskon atau pajak untuk dapat mengirim.</div>}
+                {!changed && <div className="text-xs text-slate-400">Ubah salah satu isian untuk dapat mengirim.</div>}
                 {msg && <div className={`text-sm font-semibold ${msg.startsWith('✅') ? 'text-emerald-600' : 'text-red-500'}`}>{msg}</div>}
                 {pr && (
                   <div className={`text-xs rounded-xl p-3 border ${pr.status === 'pending' ? 'bg-amber-50 border-amber-200 text-amber-700'
                     : pr.status === 'applied' ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-slate-50 border-slate-200 text-slate-500'}`}>
-                    {pr.status === 'pending' && `⏳ Usulan terakhir (Diskon Rp ${fmt(pr.diskon)}, Pajak Rp ${fmt(pr.pajak)}) menunggu konfirmasi.`}
+                    {pr.status === 'pending' && '⏳ Usulan terakhir menunggu konfirmasi.'}
                     {pr.status === 'applied' && '✅ Usulan Anda sudah diterapkan pada invoice di atas.'}
                     {pr.status === 'rejected' && '❌ Usulan terakhir tidak disetujui. Anda dapat mengirim usulan baru.'}
                   </div>
                 )}
-              </>
-            )}
           </div>
 
           <div className="bg-slate-50 rounded-2xl p-4 text-sm space-y-2 self-start">
             <div className="text-xs font-bold text-slate-400 uppercase tracking-wider">{paid ? 'Rincian' : 'Hasil Sementara'}</div>
             <Row l="Subtotal" v={`Rp ${fmt(inv.subtotal)}`} />
-            {(paid ? cur.diskonAmt : sim.diskonAmt) > 0 && <Row l="🏷️ Diskon" v={`- Rp ${fmt(paid ? cur.diskonAmt : sim.diskonAmt)}`} cls="text-red-500" />}
-            {(paid ? cur.pajak : sim.pajak) > 0 && <Row l="Pajak" v={`- Rp ${fmt(paid ? cur.pajak : sim.pajak)}`} cls="text-red-500" />}
-            <Row l="TOTAL" v={`Rp ${fmt(paid ? cur.total : sim.total)}`} cls="font-black text-[#0f2544] text-base pt-2 border-t-2 border-[#0f2544]" />
+            {(view.diskonAmt) > 0 && <Row l="🏷️ Diskon" v={`- Rp ${fmt(view.diskonAmt)}`} cls="text-red-500" />}
+            {(view.pajak) > 0 && <Row l="Pajak" v={`- Rp ${fmt(view.pajak)}`} cls="text-red-500" />}
+            <Row l="TOTAL" v={`Rp ${fmt(view.total)}`} cls="font-black text-[#0f2544] text-base pt-2 border-t-2 border-[#0f2544]" />
             {inv.panjar > 0 && (
               <>
-                <Row l="💰 Panjar / DP" v={`- Rp ${fmt(paid ? cur.panjarAmt : sim.panjarAmt)}`} cls="text-amber-600" />
-                <Row l="SISA BAYAR" v={`Rp ${fmt(paid ? cur.sisa : sim.sisa)}`} cls="font-black text-emerald-600 text-base pt-2 border-t-2 border-emerald-500" />
+                <Row l="💰 Panjar / DP" v={`- Rp ${fmt(view.panjarAmt)}`} cls="text-amber-600" />
+                <Row l="SISA BAYAR" v={`Rp ${fmt(view.sisa)}`} cls="font-black text-emerald-600 text-base pt-2 border-t-2 border-emerald-500" />
               </>
             )}
             {!paid && changed && <div className="text-[11px] text-slate-400 pt-1">Angka di atas masih sementara dan belum final.</div>}
@@ -291,6 +309,13 @@ function KwitansiSection({ inv, co, paid, paidDate, title = '🧾 Kwitansi', sub
     </div>
   );
 }
+
+const TextField = ({ label, value, onChange }) => (
+  <div>
+    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">{label}</label>
+    <textarea rows={2} maxLength={500} value={value} onChange={e => onChange(e.target.value)} className={inputCls.replace('text-right', 'text-left')} />
+  </div>
+);
 
 const Row = ({ l, v, cls = '' }) => (
   <div className={`flex justify-between gap-3 ${cls}`}><span>{l}</span><span className="font-bold">{v}</span></div>

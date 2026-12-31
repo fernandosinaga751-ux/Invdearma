@@ -35,6 +35,7 @@ export default function NewInvoice({
   const [pajakManual, setPajakManual] = useState(editingInvoice?.ppnManual ? String(editingInvoice.ppnAmount || '') : '');
   const [dueDate, setDueDate] = useState(editingInvoice?.dueDate || '');
   const [notes, setNotes]     = useState(editingInvoice?.notes || '');
+  const [kwNote, setKwNote]   = useState(editingInvoice?.kwNote || '');
   const [diskon, setDiskon]   = useState(editingInvoice?.diskon || 0);
   const [panjar, setPanjar]   = useState(editingInvoice?.panjar || 0);
   const [saving, setSaving]   = useState(false);
@@ -104,7 +105,7 @@ export default function NewInvoice({
         items: items.map(i => ({ ...i, qty: Number(i.qty) || 1, price: Number(i.price) || 0 })),
         subtotal, diskon: diskonAmt, ppn: isManualTax ? 0 : ppnPct, ppnAmount: ppnAmt, ppnManual: isManualTax, taxMinus: true, total,
         panjar: panjarAmt, sisa,
-        notes,
+        notes, kwNote,
       };
       if (can('handover')) {
         payload.handoverStaff = staffName.trim() ? { name: staffName.trim(), phone: staffPhone.trim() } : null;
@@ -239,6 +240,7 @@ export default function NewInvoice({
               </div>
             </div>
             <Input label="Catatan (Opsional)" value={notes} onChange={e => setNotes(e.target.value)} placeholder="Catatan tambahan..." />
+            <Input label="Keterangan Kwitansi (Opsional)" value={kwNote} onChange={e => setKwNote(e.target.value)} placeholder="Tampil di kwitansi..." />
             
             {/* Diskon */}
             <div>
