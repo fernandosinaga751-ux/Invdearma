@@ -126,7 +126,7 @@ export default function PublicInvoice({ token }) {
         {inv.notes && <div className="px-5 sm:px-6 pt-4 text-xs text-slate-500 italic">📝 {inv.notes}</div>}
 
         {/* Form usulan + hasil sementara */}
-        <div className="p-5 sm:p-6 grid md:grid-cols-2 gap-5">
+        <div className="p-4 sm:p-6 flex flex-col gap-5">
           <div className="space-y-3">
             <div className="font-bold text-[#0f2544]">{paid ? 'Ubah Keterangan' : 'Ubah Diskon, Pajak & Keterangan'}</div>
             {paid && <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-4 text-sm text-emerald-700 font-semibold">✅ Invoice ini sudah dibayar lunas. Hanya keterangan yang dapat diubah.</div>}
@@ -310,12 +310,30 @@ function KwitansiSection({ inv, co, paid, paidDate, title = '🧾 Kwitansi', sub
   );
 }
 
-const TextField = ({ label, value, onChange }) => (
-  <div>
-    <label className="block text-xs font-bold text-slate-500 uppercase tracking-wider mb-1.5">{label}</label>
-    <textarea rows={2} maxLength={500} value={value} onChange={e => onChange(e.target.value)} className={inputCls.replace('text-right', 'text-left')} />
-  </div>
-);
+// Kotak keterangan: lebar penuh, huruf 16px (HP tidak auto-zoom), tinggi mengikuti isi.
+function TextField({ label, value, onChange }) {
+  const ref = useRef(null);
+  useEffect(() => {
+    const fit = () => {
+      const el = ref.current;
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = `${el.scrollHeight + 4}px`;
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [value]);
+  return (
+    <label className="block">
+      <span className="flex justify-between gap-3 text-sm font-bold text-slate-600 mb-1.5">
+        {label}<span className="text-xs font-normal text-slate-400">{value.length}/500</span>
+      </span>
+      <textarea ref={ref} rows={3} maxLength={500} value={value} onChange={e => onChange(e.target.value)} placeholder="Ketik keterangan di sini..."
+        className="block w-full min-h-[104px] resize-y border-2 border-slate-200 rounded-xl px-4 py-3 text-base leading-relaxed text-left bg-white focus:outline-none focus:ring-4 focus:ring-[#0f2544]/15 focus:border-[#0f2544]" />
+    </label>
+  );
+}
 
 const Row = ({ l, v, cls = '' }) => (
   <div className={`flex justify-between gap-3 ${cls}`}><span>{l}</span><span className="font-bold">{v}</span></div>
